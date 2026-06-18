@@ -5,14 +5,12 @@ import {
   Input,
   InputNumber,
   Select,
-  Button,
   Progress,
   Space,
   Row,
   Col,
-  Statistic,
-  Alert,
 } from 'antd';
+import { Button } from '@/components/ui/button';
 import {
   PlayCircleOutlined,
   StopOutlined,
@@ -103,16 +101,17 @@ export default function ModelPage() {
 
   return (
     <div className="p-4 h-full overflow-auto">
-      <Row gutter={12} className="mb-4">
+      <Row gutter={12} className="mb-6">
         {/* 训练配置 */}
         <Col span={12}>
-          <Card title="训练配置" className="h-full">
+          <Card title="训练配置" className="h-full rounded-2xl border-gray-100 shadow-lg">
             <Form layout="vertical">
               <Form.Item label="基础模型">
                 <Select
                   value={config.baseModel}
                   onChange={(v) => setConfig({ baseModel: v })}
                   options={modelOptions}
+                  className="rounded-xl"
                 />
               </Form.Item>
 
@@ -124,7 +123,7 @@ export default function ModelPage() {
                       onChange={(v) => setConfig({ loraRank: v || 8 })}
                       min={1}
                       max={64}
-                      className="w-full"
+                      className="w-full rounded-xl"
                     />
                   </Form.Item>
                 </Col>
@@ -135,7 +134,7 @@ export default function ModelPage() {
                       onChange={(v) => setConfig({ loraAlpha: v || 16 })}
                       min={1}
                       max={128}
-                      className="w-full"
+                      className="w-full rounded-xl"
                     />
                   </Form.Item>
                 </Col>
@@ -149,7 +148,7 @@ export default function ModelPage() {
                       onChange={(v) => setConfig({ batchSize: v || 4 })}
                       min={1}
                       max={32}
-                      className="w-full"
+                      className="w-full rounded-xl"
                     />
                   </Form.Item>
                 </Col>
@@ -160,7 +159,7 @@ export default function ModelPage() {
                       onChange={(v) => setConfig({ epochs: v || 10 })}
                       min={1}
                       max={100}
-                      className="w-full"
+                      className="w-full rounded-xl"
                     />
                   </Form.Item>
                 </Col>
@@ -171,21 +170,21 @@ export default function ModelPage() {
                   value={config.learningRate}
                   onChange={(v) => setConfig({ learningRate: v || 0.0002 })}
                   step={0.0001}
-                  className="w-full"
+                  className="w-full rounded-xl"
                 />
               </Form.Item>
 
               <Space>
                 {isTraining ? (
-                  <Button danger icon={<StopOutlined />} onClick={handleStopTraining}>
+                  <Button danger icon={<StopOutlined />} onClick={handleStopTraining} className="rounded-xl">
                     停止训练
                   </Button>
                 ) : (
-                  <Button type="primary" icon={<PlayCircleOutlined />} onClick={handleStartTraining}>
+                  <Button type="primary" icon={<PlayCircleOutlined />} onClick={handleStartTraining} className="rounded-xl btn-glow">
                     开始训练
                   </Button>
                 )}
-                <Button icon={<UploadOutlined />}>上传数据集</Button>
+                <Button icon={<UploadOutlined />} className="rounded-xl">上传数据集</Button>
               </Space>
             </Form>
           </Card>
@@ -193,55 +192,73 @@ export default function ModelPage() {
 
         {/* 训练进度 */}
         <Col span={12}>
-          <Card title="训练进度" className="h-full">
-            <Row gutter={16} className="mb-4">
+          <Card title="训练进度" className="h-full rounded-2xl border-gray-100 shadow-lg">
+            <Row gutter={16} className="mb-6">
               <Col span={8}>
-                <Statistic
-                  title="当前Epoch"
-                  value={isTraining ? 3 : 0}
-                  suffix={`/ ${config.epochs}`}
-                />
+                <div className="bg-gradient-to-br from-indigo-500 to-purple-500 rounded-xl p-4 text-white">
+                  <p className="text-xs opacity-80">当前Epoch</p>
+                  <p className="text-3xl font-bold">{isTraining ? 3 : 0}<span className="text-lg opacity-80">/{config.epochs}</span></p>
+                </div>
               </Col>
               <Col span={8}>
-                <Statistic
-                  title="当前Loss"
-                  value={isTraining ? 0.125 : '-'}
-                  precision={3}
-                />
+                <div className="bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl p-4 text-white">
+                  <p className="text-xs opacity-80">当前Loss</p>
+                  <p className="text-3xl font-bold">{isTraining ? '0.125' : '-'}</p>
+                </div>
               </Col>
               <Col span={8}>
-                <Progress
-                  type="circle"
-                  percent={isTraining ? 30 : 0}
-                  status={isTraining ? 'active' : 'normal'}
-                />
+                <div className="flex flex-col items-center justify-center h-full">
+                  <Progress
+                    type="circle"
+                    percent={isTraining ? 30 : 0}
+                    status={isTraining ? 'active' : 'normal'}
+                    strokeColor={{
+                      '0%': '#6366f1',
+                      '100%': '#8b5cf6',
+                    }}
+                    size={80}
+                  />
+                  <p className="text-xs text-gray-500 mt-2">训练进度</p>
+                </div>
               </Col>
             </Row>
 
-            <div className="h-48 mb-4">
+            <div className="h-48 mb-4 bg-gray-50 rounded-xl p-4">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={lossData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="epoch" />
-                  <YAxis />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="epoch" tick={{ fill: '#64748b' }} />
+                  <YAxis tick={{ fill: '#64748b' }} />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: '#ffffff', 
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px'
+                    }} 
+                  />
                   <Line
                     type="monotone"
                     dataKey="loss"
-                    stroke="#1677ff"
-                    strokeWidth={2}
+                    stroke="#6366f1"
+                    strokeWidth={3}
+                    dot={{ fill: '#6366f1', strokeWidth: 2 }}
+                    activeDot={{ fill: '#6366f1', strokeWidth: 3, r: 6 }}
                   />
                 </LineChart>
               </ResponsiveContainer>
             </div>
 
             {/* 训练日志 */}
-            <div className="h-48 overflow-auto bg-gray-900 p-2 rounded">
-              {trainingLogs.map((log, idx) => (
-                <p key={idx} className="text-green-400 text-xs font-mono m-0">
-                  {log}
-                </p>
-              ))}
+            <div className="h-48 overflow-auto bg-gray-900 rounded-xl p-4">
+              {trainingLogs.length > 0 ? (
+                trainingLogs.map((log, idx) => (
+                  <p key={idx} className="text-green-400 text-xs font-mono m-0 py-0.5">
+                    {log}
+                  </p>
+                ))
+              ) : (
+                <p className="text-gray-500 text-xs text-center py-8">等待训练开始...</p>
+              )}
               <div ref={logsEndRef} />
             </div>
           </Card>
@@ -249,7 +266,7 @@ export default function ModelPage() {
       </Row>
 
       {/* 推理对比 */}
-      <Card title="推理对比验证">
+      <Card title="推理对比验证" className="rounded-2xl border-gray-100 shadow-lg">
         <Space direction="vertical" className="w-full">
           <Input.Search
             placeholder="输入测试问题..."
@@ -257,25 +274,35 @@ export default function ModelPage() {
             onChange={(e) => setTestQuestion(e.target.value)}
             onSearch={handleCompare}
             enterButton="对比推理"
+            className="rounded-xl"
           />
 
           {baseAnswer && (
             <Row gutter={16}>
               <Col span={12}>
-                <Alert
-                  message="底座原生模型"
-                  description={baseAnswer}
-                  type="info"
-                  showIcon
-                />
+                <Card className="rounded-xl border-gray-200 bg-gray-50">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
+                      <span className="text-blue-600 font-bold">B</span>
+                    </div>
+                    <span className="font-semibold text-gray-800">底座原生模型</span>
+                  </div>
+                  <p className="text-gray-600 text-sm">{baseAnswer}</p>
+                </Card>
               </Col>
               <Col span={12}>
-                <Alert
-                  message={`LoRA微调模型 (准确率: ${accuracy}%)`}
-                  description={loraAnswer}
-                  type="success"
-                  showIcon
-                />
+                <Card className="rounded-xl border-green-200 bg-green-50">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center">
+                      <span className="text-white font-bold">L</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-gray-800">LoRA微调模型</span>
+                      <span className="text-xs bg-green-100 text-green-600 px-2 py-0.5 rounded-full">准确率: {accuracy}%</span>
+                    </div>
+                  </div>
+                  <p className="text-gray-600 text-sm">{loraAnswer}</p>
+                </Card>
               </Col>
             </Row>
           )}

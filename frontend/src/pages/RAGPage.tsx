@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import {
   Card,
   Table,
-  Button,
   Modal,
   Form,
   Input,
@@ -16,6 +15,7 @@ import {
   Spin,
   Upload,
 } from 'antd';
+import { Button } from '@/components/ui/button';
 import {
   PlusOutlined,
   EditOutlined,
@@ -51,7 +51,7 @@ export default function RAGPage() {
   const [isVectorizing, setIsVectorizing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'faq' | 'document'>('faq');
+  const [activeTab, setActiveTab] = useState<'faq' | 'document'>('document');
   const [form] = Form.useForm();
 
   // 加载数据
@@ -324,21 +324,23 @@ export default function RAGPage() {
   return (
     <div className="p-4 h-full overflow-auto">
       {/* Tab切换 */}
-      <div className="mb-4">
-        <Space>
+      <div className="mb-6">
+        <div className="inline-flex p-1 bg-gray-100 rounded-xl">
           <Button
-            type={activeTab === 'faq' ? 'primary' : 'default'}
+            type={activeTab === 'faq' ? 'primary' : 'text'}
             onClick={() => setActiveTab('faq')}
+            className={`rounded-lg mx-1 transition-all duration-300 ${activeTab === 'faq' ? 'shadow-md' : ''}`}
           >
             FAQ问答库
           </Button>
           <Button
-            type={activeTab === 'document' ? 'primary' : 'default'}
+            type={activeTab === 'document' ? 'primary' : 'text'}
             onClick={() => setActiveTab('document')}
+            className={`rounded-lg mx-1 transition-all duration-300 ${activeTab === 'document' ? 'shadow-md' : ''}`}
           >
             文档知识库
           </Button>
-        </Space>
+        </div>
       </div>
 
       {activeTab === 'faq' ? (
@@ -349,17 +351,18 @@ export default function RAGPage() {
               title="FAQ知识库"
               extra={
                 <Space>
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => openModal()}>
+                  <Button type="primary" icon={<PlusOutlined />} onClick={() => openModal()} className="rounded-xl btn-glow">
                     新增FAQ
                   </Button>
-                  <Button icon={<ReloadOutlined />} onClick={handleRevectorize} loading={isVectorizing}>
+                  <Button icon={<ReloadOutlined />} onClick={handleRevectorize} loading={isVectorizing} className="rounded-xl">
                     重新向量化
                   </Button>
-                  <Button icon={<ReloadOutlined />} onClick={loadFAQs}>
+                  <Button icon={<ReloadOutlined />} onClick={loadFAQs} className="rounded-xl">
                     刷新
                   </Button>
                 </Space>
               }
+              className="rounded-2xl border-gray-100 shadow-lg"
             >
               <Spin spinning={loading}>
                 <Table
@@ -367,6 +370,7 @@ export default function RAGPage() {
                   dataSource={faqList}
                   rowKey="id"
                   pagination={{ pageSize: 10 }}
+                  className="rounded-xl"
                 />
               </Spin>
             </Card>
@@ -374,7 +378,7 @@ export default function RAGPage() {
 
           {/* 检索测试 */}
           <Col span={8}>
-            <Card title="FAQ检索测试" className="mb-4">
+            <Card title="FAQ检索测试" className="mb-4 rounded-xl border-gray-100 shadow-md">
               <Space direction="vertical" className="w-full">
                 <Input
                   placeholder="输入测试query..."
@@ -388,8 +392,9 @@ export default function RAGPage() {
                       loading={isSearching}
                     />
                   }
+                  className="rounded-xl"
                 />
-                <Button block onClick={handleTestSearch} loading={isSearching}>
+                <Button block onClick={handleTestSearch} loading={isSearching} className="rounded-xl btn-glow">
                   测试检索
                 </Button>
               </Space>
@@ -414,14 +419,27 @@ export default function RAGPage() {
         <Row gutter={16} className="mb-6">
           {/* 文档库统计 */}
           <Col span={24}>
-            <Card title="文档库统计">
+            <Card title="文档库统计" className="rounded-2xl border-gray-100 shadow-lg">
               <Row gutter={16}>
                 {Object.entries(collectionStats).map(([key, stat]) => (
                   <Col span={6} key={key}>
-                    <Card size="small">
-                      <p className="font-medium">{stat.label}</p>
-                      <p>文档数: {stat.document_count}</p>
-                      <p>分块数: {stat.chunk_count}</p>
+                    <Card size="small" className="rounded-xl border-gray-100 card-hover">
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center">
+                          <span className="text-white text-sm font-bold">{key.slice(0, 2).toUpperCase()}</span>
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-800">{stat.label}</p>
+                        </div>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-500">文档数:</span>
+                        <span className="font-semibold text-indigo-600">{stat.document_count}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-500">分块数:</span>
+                        <span className="font-semibold text-purple-600">{stat.chunk_count}</span>
+                      </div>
                     </Card>
                   </Col>
                 ))}
@@ -444,34 +462,37 @@ export default function RAGPage() {
                       value: key,
                       label,
                     }))}
+                    className="rounded-xl"
                   />
                   <Upload
-                    accept=".pdf,.doc,.docx,.txt"
+                    accept=".pdf,.doc,.docx,.txt,.xlsx,.xls"
                     showUploadList={false}
                     beforeUpload={handleUpload}
                   >
-                    <Button icon={<UploadOutlined />} loading={isUploading}>
+                    <Button icon={<UploadOutlined />} loading={isUploading} className="rounded-xl btn-glow">
                       上传文档
                     </Button>
                   </Upload>
-                  <Button icon={<ReloadOutlined />} onClick={loadDocuments}>
+                  <Button icon={<ReloadOutlined />} onClick={loadDocuments} className="rounded-xl">
                     刷新
                   </Button>
                 </Space>
               }
+              className="rounded-2xl border-gray-100 shadow-lg"
             >
               <Table
                 columns={documentColumns}
                 dataSource={documents}
                 rowKey="name"
                 pagination={{ pageSize: 10 }}
+                className="rounded-xl"
               />
             </Card>
           </Col>
 
           {/* 文档检索测试 */}
           <Col span={8}>
-            <Card title="文档检索测试">
+            <Card title="文档检索测试" className="rounded-xl border-gray-100 shadow-md">
               <Space direction="vertical" className="w-full">
                 <Input
                   placeholder="输入测试query..."
@@ -485,28 +506,29 @@ export default function RAGPage() {
                       loading={isSearching}
                     />
                   }
+                  className="rounded-xl"
                 />
-                <Button block onClick={handleTestSearch} loading={isSearching}>
+                <Button block onClick={handleTestSearch} loading={isSearching} className="rounded-xl btn-glow">
                   测试检索
                 </Button>
               </Space>
             </Card>
 
             {/* 检索结果 */}
-            <Card title="检索结果" size="small">
+            <Card title="检索结果" size="small" className="rounded-xl border-gray-100 shadow-md">
               {testResults?.length > 0 ? (
                 testResults.map((result: any, idx: number) => (
-                  <Card key={idx} size="small" className="mb-2">
+                  <Card key={idx} size="small" className="mb-2 rounded-lg border-gray-100 card-hover">
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-sm text-gray-500">{result.doc_name}</span>
-                      <Tag color="blue">{result.collection_label}</Tag>
+                      <Tag color="blue" className="rounded-full">{result.collection_label}</Tag>
                     </div>
-                    <p className="font-medium text-sm">{result.content.slice(0, 100)}...</p>
-                    <Tag color="green">分数: {result.score?.toFixed(4)}</Tag>
+                    <p className="font-medium text-sm text-gray-800">{result.content.slice(0, 100)}...</p>
+                    <Tag color="green" className="rounded-full mt-2">分数: {result.score?.toFixed(4)}</Tag>
                   </Card>
                 ))
               ) : (
-                <p className="text-gray-400">暂无数据</p>
+                <p className="text-gray-400 text-center py-8">暂无数据</p>
               )}
             </Card>
           </Col>

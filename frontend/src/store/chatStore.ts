@@ -11,6 +11,7 @@ interface ChatState {
   // Actions
   setConversations: (conversations: Conversation[]) => void;
   setCurrentConversation: (conversation: Conversation | null) => void;
+  addConversation: (conversation: Conversation) => void;
   addMessage: (conversationId: string, message: Message) => void;
   updateMessage: (conversationId: string, messageId: string, content: string) => void;
   setLoading: (loading: boolean) => void;
@@ -25,6 +26,11 @@ export const useChatStore = create<ChatState>((set) => ({
   isGenerating: false,
 
   setConversations: (conversations) => set({ conversations }),
+
+  addConversation: (conversation) =>
+    set((state) => ({
+      conversations: [conversation, ...state.conversations],
+    })),
 
   setCurrentConversation: (conversation) =>
     set((state) => ({

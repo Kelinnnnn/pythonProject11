@@ -25,7 +25,8 @@ DOCUMENT_COLLECTIONS = {
     "pre_sale": "售前文档库",
     "after_sale": "售后文档库",
     "product": "商品手册库",
-    "activity": "活动细则库"
+    "activity": "活动细则库",
+    "order": "商单文档库"
 }
 
 
@@ -57,6 +58,22 @@ class DocumentProcessor:
                     return '\n'.join([para.text for para in doc.paragraphs])
                 except ImportError:
                     logger.error("python-docx未安装，无法读取Word文档")
+                    return ''
+            elif ext in ['.xlsx', '.xls']:
+                try:
+                    from openpyxl import load_workbook
+                    wb = load_workbook(file_path, read_only=True)
+                    text = ''
+                    for sheet in wb.sheetnames:
+                        ws = wb[sheet]
+                        text += f'=== 工作表: {sheet} ===\n'
+                        for row in ws.iter_rows(values_only=True):
+                            row_text = '\t'.join([str(cell) if cell else '' for cell in row])
+                            if row_text.strip():
+                                text += row_text + '\n'
+                    return text
+                except ImportError:
+                    logger.error("openpyxl未安装，无法读取Excel文档")
                     return ''
             else:
                 logger.warning(f"不支持的文件格式: {ext}")

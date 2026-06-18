@@ -8,7 +8,6 @@ import {
   Table,
   Tag,
   Space,
-  Button,
   DatePicker,
   InputNumber,
   message,
@@ -17,12 +16,16 @@ import {
   Row,
   Col,
 } from 'antd';
+import { Button } from '@/components/ui/button';
 import {
   SaveOutlined,
   ReloadOutlined,
   DownloadOutlined,
   SearchOutlined,
+  LogoutOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { systemApi } from '@/api';
 import type { LogEntry, SystemConfig } from '@/types';
 
@@ -46,6 +49,7 @@ const logLevelOptions = [
 ];
 
 export default function SystemPage() {
+  const navigate = useNavigate();
   const [config, setConfig] = useState<SystemConfig | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [logTypeFilter, setLogTypeFilter] = useState('all');
@@ -53,6 +57,10 @@ export default function SystemPage() {
   const [searchText, setSearchText] = useState('');
   const [loading, setLoading] = useState(false);
   const [logsLoading, setLogsLoading] = useState(false);
+
+  const handleLogout = () => {
+    navigate('/');
+  };
 
   // 加载配置和日志
   useEffect(() => {
@@ -183,15 +191,16 @@ export default function SystemPage() {
   return (
     <div className="p-4 h-full overflow-auto">
       <Tabs
+        defaultActiveKey="config"
         items={[
           {
             key: 'config',
             label: '系统配置',
             children: (
               <Spin spinning={loading}>
-                <Row gutter={12}>
+                <Row gutter={12} className="mt-4">
                   <Col span={12}>
-                    <Card title="API配置">
+                    <Card title="API配置" className="rounded-2xl border-gray-100 shadow-lg">
                       <Form layout="vertical">
                         <Form.Item label="FastAPI服务地址">
                           <Input
@@ -200,6 +209,7 @@ export default function SystemPage() {
                               setConfig({ ...config!, apiUrl: e.target.value })
                             }
                             placeholder="http://127.0.0.1:8000"
+                            className="rounded-xl"
                           />
                         </Form.Item>
                         <Form.Item label="DeepSeek API Key">
@@ -209,12 +219,14 @@ export default function SystemPage() {
                               setConfig({ ...config!, apiKey: e.target.value })
                             }
                             placeholder="sk-xxxxx"
+                            className="rounded-xl"
                           />
                         </Form.Item>
                         <Button
                           type="primary"
                           icon={<SaveOutlined />}
                           onClick={handleSaveConfig}
+                          className="rounded-xl btn-glow"
                         >
                           保存配置
                         </Button>
@@ -223,10 +235,10 @@ export default function SystemPage() {
                   </Col>
 
                   <Col span={12}>
-                    <Card title="业务工具开关">
+                    <Card title="业务工具开关" className="rounded-2xl border-gray-100 shadow-lg">
                       <Space direction="vertical" className="w-full">
-                        <div className="flex justify-between items-center">
-                          <span>订单Mock服务</span>
+                        <div className="flex justify-between items-center py-3 border-b border-gray-100">
+                          <span className="text-gray-700">订单Mock服务</span>
                           <Switch
                             checked={config?.mockOrderEnabled}
                             onChange={(checked) =>
@@ -234,8 +246,8 @@ export default function SystemPage() {
                             }
                           />
                         </div>
-                        <div className="flex justify-between items-center">
-                          <span>物流Mock服务</span>
+                        <div className="flex justify-between items-center py-3 border-b border-gray-100">
+                          <span className="text-gray-700">物流Mock服务</span>
                           <Switch
                             checked={config?.mockLogisticsEnabled}
                             onChange={(checked) =>
@@ -243,8 +255,8 @@ export default function SystemPage() {
                             }
                           />
                         </div>
-                        <div className="flex justify-between items-center">
-                          <span>投诉Mock服务</span>
+                        <div className="flex justify-between items-center py-3">
+                          <span className="text-gray-700">投诉Mock服务</span>
                           <Switch
                             checked={config?.mockComplaintEnabled}
                             onChange={(checked) =>
@@ -255,10 +267,10 @@ export default function SystemPage() {
                       </Space>
                     </Card>
 
-                    <Card title="界面设置" className="mt-4">
+                    <Card title="界面设置" className="mt-4 rounded-2xl border-gray-100 shadow-lg">
                       <Space direction="vertical" className="w-full">
-                        <div className="flex justify-between items-center">
-                          <span>消息留存时长</span>
+                        <div className="flex justify-between items-center py-3 border-b border-gray-100">
+                          <span className="text-gray-700">消息留存时长</span>
                           <InputNumber
                             value={config?.retentionDays}
                             onChange={(v) =>
@@ -267,10 +279,11 @@ export default function SystemPage() {
                             min={1}
                             max={365}
                             suffix="天"
+                            className="rounded-xl"
                           />
                         </div>
-                        <div className="flex justify-between items-center">
-                          <span>字体大小</span>
+                        <div className="flex justify-between items-center py-3">
+                          <span className="text-gray-700">字体大小</span>
                           <Select
                             value={config?.fontSize}
                             onChange={(v) =>
@@ -282,6 +295,7 @@ export default function SystemPage() {
                               { value: 'large', label: '大' },
                             ]}
                             style={{ width: 120 }}
+                            className="rounded-xl"
                           />
                         </div>
                       </Space>
@@ -304,6 +318,7 @@ export default function SystemPage() {
                       value={searchText}
                       onChange={(e) => setSearchText(e.target.value)}
                       style={{ width: 200 }}
+                      className="rounded-xl"
                     />
                     <Select
                       value={logTypeFilter}
@@ -313,6 +328,7 @@ export default function SystemPage() {
                       }}
                       options={logTypeOptions}
                       style={{ width: 120 }}
+                      className="rounded-xl"
                     />
                     <Select
                       value={logLevelFilter}
@@ -322,16 +338,18 @@ export default function SystemPage() {
                       }}
                       options={logLevelOptions}
                       style={{ width: 100 }}
+                      className="rounded-xl"
                     />
                     <RangePicker />
-                    <Button icon={<ReloadOutlined />} onClick={loadLogs}>
+                    <Button icon={<ReloadOutlined />} onClick={loadLogs} className="rounded-xl">
                       刷新
                     </Button>
-                    <Button icon={<DownloadOutlined />} onClick={handleExportLogs}>
+                    <Button icon={<DownloadOutlined />} onClick={handleExportLogs} className="rounded-xl btn-glow">
                       导出CSV
                     </Button>
                   </Space>
                 }
+                className="mt-4 rounded-2xl border-gray-100 shadow-lg"
               >
                 <Spin spinning={logsLoading}>
                   <Table
@@ -340,12 +358,79 @@ export default function SystemPage() {
                     rowKey="id"
                     pagination={{ pageSize: 15 }}
                     size="small"
+                    className="rounded-xl"
                   />
                 </Spin>
               </Card>
             ),
           },
+          {
+            key: 'account',
+            label: '账号设置',
+            children: (
+              <Card className="mt-4 rounded-2xl border-gray-100 shadow-lg">
+                <div className="max-w-md mx-auto">
+                  <div className="text-center mb-8">
+                    <div className="w-20 h-20 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <UserOutlined className="h-10 w-10 text-gray-600" />
+                    </div>
+                    <h3 className="text-xl font-semibold text-gray-800">商家管理员</h3>
+                    <p className="text-gray-500 mt-1">admin@example.com</p>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    <Card className="border-gray-100 rounded-xl">
+                      <div className="flex items-center justify-between py-2">
+                        <div>
+                          <p className="font-medium text-gray-700">账号状态</p>
+                          <p className="text-sm text-gray-500">已登录</p>
+                        </div>
+                        <Tag color="green">在线</Tag>
+                      </div>
+                    </Card>
+                    
+                    <Card className="border-gray-100 rounded-xl">
+                      <div className="flex items-center justify-between py-2">
+                        <div>
+                          <p className="font-medium text-gray-700">角色权限</p>
+                          <p className="text-sm text-gray-500">管理员权限</p>
+                        </div>
+                        <Tag color="blue">管理员</Tag>
+                      </div>
+                    </Card>
+                    
+                    <Card className="border-gray-100 rounded-xl">
+                      <div className="flex items-center justify-between py-2">
+                        <div>
+                          <p className="font-medium text-gray-700">登录时间</p>
+                          <p className="text-sm text-gray-500">2024-01-15 10:30:00</p>
+                        </div>
+                      </div>
+                    </Card>
+                  </div>
+                  
+                  <div className="mt-8">
+                    <Button
+                      type="primary"
+                      danger
+                      block
+                      icon={<LogoutOutlined />}
+                      onClick={handleLogout}
+                      className="rounded-xl h-12 text-base"
+                    >
+                      退出登录
+                    </Button>
+                  </div>
+                  
+                  <p className="text-center text-gray-400 text-sm mt-4">
+                    退出登录后将返回首页
+                  </p>
+                </div>
+              </Card>
+            ),
+          },
         ]}
+        className="rounded-xl"
       />
     </div>
   );

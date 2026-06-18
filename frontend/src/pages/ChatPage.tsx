@@ -1,47 +1,50 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  Input,
-  Button,
-  List,
   Card,
   Badge,
-  Space,
   Spin,
   Tag,
   Drawer,
   Avatar,
+  Input,
 } from 'antd';
+import { Button } from '@/components/ui/button';
+import { PureMultimodalInput } from '@/components/ui/multimodal-ai-chat-input';
 import {
-  SendOutlined,
-  StopOutlined,
   SearchOutlined,
   CustomerServiceOutlined,
   MessageOutlined,
   PlusOutlined,
-  RocketOutlined,
+  StarOutlined,
+  SendOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import { useChatStore } from '@/store';
 import { chatApi } from '@/api';
 import { formatRelativeTime, statusMap, typeMap, generateId } from '@/utils';
 import type { Message, Conversation } from '@/types';
 
-const { TextArea } = Input;
+interface Attachment {
+  url: string;
+  name: string;
+  contentType: string;
+  size: number;
+}
 
 export default function ChatPage() {
   const {
     conversations,
     currentConversation,
-    isGenerating,
     setCurrentConversation,
     addMessage,
-    setGenerating,
   } = useChatStore();
 
-  const [inputValue, setInputValue] = useState('');
   const [searchText, setSearchText] = useState('');
   const [showDrawer, setShowDrawer] = useState(false);
+  const [filterStatus, setFilterStatus] = useState('');
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [isTakeover, setIsTakeover] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
 
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
@@ -59,66 +62,33 @@ export default function ChatPage() {
     scrollToBottom();
   }, [currentConversation?.messages]);
 
-  const handleSend = async () => {
-    if (!inputValue.trim() || !currentConversation) return;
+  const handleSendMessage = useCallback(async ({ input, attachments }: { input: string; attachments: Attachment[] }) => {
+    if (!input.trim() && attachments.length === 0) return;
+    if (!currentConversation) return;
 
-    const userMessage: Message = {
-      id: generateId(),
-      role: 'user',
-      content: inputValue.trim(),
-      timestamp: Date.now(),
-    };
-
-    addMessage(currentConversation.id, userMessage);
-    setInputValue('');
-    setGenerating(true);
-
-    const assistantMessageId = generateId();
-    addMessage(currentConversation.id, {
-      id: assistantMessageId,
-      role: 'assistant',
-      content: '',
-      timestamp: Date.now(),
-    });
-
-    try {
-      abortControllerRef.current = new AbortController();
-      const res = await chatApi.sendMessage({
-        user_query: inputValue.trim(),
-        user_id: currentConversation.userId,
-      });
-
-      addMessage(currentConversation.id, {
+    if (isTakeover) {
+      const replyMessage: Message = {
         id: generateId(),
         role: 'assistant',
-        content: res.data?.response || '暂无响应',
+        content: input.trim(),
         timestamp: Date.now(),
-      });
-    } catch (error: any) {
-      if (error.name !== 'CanceledError') {
-        addMessage(currentConversation.id, {
-          id: generateId(),
-          role: 'assistant',
-          content: '抱歉，发生了错误，请稍后重试。',
-          timestamp: Date.now(),
-        });
-      }
-    } finally {
-      setGenerating(false);
+      };
+      addMessage(currentConversation.id, replyMessage);
     }
-  };
+  }, [currentConversation, addMessage, isTakeover]);
 
-  const handleStop = () => {
-    abortControllerRef.current?.abort();
-    setGenerating(false);
+  const handleTakeover = () => {
+    if (!currentConversation) return;
+    
+    addMessage(currentConversation.id, {
+      id: generateId(),
+      role: 'system',
+      content: '📞 人工客服已接管对话，正在为您转接...',
+      timestamp: Date.now(),
+    });
+    
+    setIsTakeover(true);
   };
-
-  const quickQuestions = [
-    '查询订单ORD001',
-    '查询物流SF1234567890',
-    '如何申请退款',
-    '投诉商品问题',
-  ];
 
   const filteredConversations = conversations.filter(
     (c) =>
@@ -134,15 +104,15 @@ export default function ChatPage() {
       return (
         <Card
           size="small"
-          className="max-w-md rounded-2xl overflow-hidden"
+          className="max-w-md rounded-2xl overflow-hidden animate-scale-in"
           bordered={false}
           style={{ 
-            boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.08)',
             background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
           }}
         >
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center shadow-lg">
               <span className="text-lg">📦</span>
             </div>
             <div>
@@ -151,30 +121,30 @@ export default function ChatPage() {
             </div>
           </div>
           <div className="space-y-3">
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">订单号</span>
               <span className="font-medium text-indigo-600 dark:text-indigo-400">{order.order_id || 'ORD001'}</span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">状态</span>
               <Tag 
                 color={order.status === 'delivered' ? 'green' : order.status === 'shipped' ? 'blue' : 'orange'}
-                className="px-3 py-1"
+                className="px-3 py-1 rounded-full"
               >
                 {order.status === 'delivered' ? '已送达' : order.status === 'shipped' ? '已发货' : '待处理'}
               </Tag>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">金额</span>
               <span className="font-bold text-red-500 text-lg">¥{(order.total_amount || 299).toFixed(2)}</span>
             </div>
             {order.items && (
               <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
                 <span className="text-sm text-gray-500">商品清单:</span>
-                <div className="mt-2 space-y-1">
+                <div className="mt-2 space-y-2">
                   {order.items.map((item: any, idx: number) => (
-                    <div key={idx} className="flex justify-between text-sm">
-                      <span>{item.product_name}</span>
+                    <div key={idx} className="flex justify-between text-sm p-2 rounded-lg bg-gray-50 dark:bg-gray-800/30">
+                      <span className="text-gray-700 dark:text-gray-300">{item.product_name}</span>
                       <span className="text-gray-500">x {item.quantity}</span>
                     </div>
                   ))}
@@ -191,15 +161,15 @@ export default function ChatPage() {
       return (
         <Card
           size="small"
-          className="max-w-md rounded-2xl overflow-hidden"
+          className="max-w-md rounded-2xl overflow-hidden animate-scale-in"
           bordered={false}
           style={{ 
-            boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.08)',
             background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
           }}
         >
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center shadow-lg">
               <span className="text-lg">🚚</span>
             </div>
             <div>
@@ -208,33 +178,38 @@ export default function ChatPage() {
             </div>
           </div>
           <div className="space-y-3">
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">运单号</span>
               <span className="font-medium text-orange-600">{logistics.tracking_number || 'SF1234567890'}</span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">快递公司</span>
-              <span className="font-medium">{logistics.carrier || '顺丰速运'}</span>
+              <span className="font-medium text-gray-700 dark:text-gray-300">{logistics.carrier || '顺丰速运'}</span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">状态</span>
-              <Tag color="blue" className="px-3 py-1">
+              <Tag color="blue" className="px-3 py-1 rounded-full">
                 {logistics.status || '运输中'}
               </Tag>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">当前位置</span>
-              <span>{logistics.location || '上海市浦东新区'}</span>
+              <span className="text-gray-700 dark:text-gray-300">{logistics.location || '上海市浦东新区'}</span>
             </div>
             {logistics.updates && logistics.updates.length > 0 && (
               <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
                 <span className="text-sm text-gray-500">物流轨迹:</span>
-                <div className="mt-3 space-y-2">
+                <div className="mt-3 space-y-3">
                   {logistics.updates.map((update: any, idx: number) => (
                     <div key={idx} className="flex items-start gap-3">
-                      <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5" />
+                      <div className="relative">
+                        <div className="w-3 h-3 rounded-full bg-blue-500 shadow-md shadow-blue-500/50 mt-1" />
+                        {idx < logistics.updates.length - 1 && (
+                          <div className="absolute top-4 left-1.5 w-px h-full bg-blue-200" />
+                        )}
+                      </div>
                       <div className="flex-1">
-                        <p className="text-sm">{update.status}</p>
+                        <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{update.status}</p>
                         <p className="text-xs text-gray-400">{update.time?.slice(0, 16) || '--'}</p>
                       </div>
                     </div>
@@ -252,15 +227,15 @@ export default function ChatPage() {
       return (
         <Card
           size="small"
-          className="max-w-md rounded-2xl overflow-hidden"
+          className="max-w-md rounded-2xl overflow-hidden animate-scale-in"
           bordered={false}
           style={{ 
-            boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.08)',
             background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
           }}
         >
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-400 to-rose-500 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-400 to-rose-500 flex items-center justify-center shadow-lg">
               <span className="text-lg">📝</span>
             </div>
             <div>
@@ -269,24 +244,24 @@ export default function ChatPage() {
             </div>
           </div>
           <div className="space-y-3">
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">投诉ID</span>
               <span className="font-medium text-red-600">{complaint.complaint_id || 'CMP001'}</span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">类型</span>
-              <span className="font-medium">{complaint.type || '商品质量问题'}</span>
+              <span className="font-medium text-gray-700 dark:text-gray-300">{complaint.type || '商品质量问题'}</span>
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">状态</span>
               <Tag 
                 color={complaint.status === 'resolved' ? 'green' : complaint.status === 'processing' ? 'orange' : 'gray'}
-                className="px-3 py-1"
+                className="px-3 py-1 rounded-full"
               >
                 {complaint.status === 'resolved' ? '已解决' : complaint.status === 'processing' ? '处理中' : '待处理'}
               </Tag>
             </div>
-            <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+            <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50">
               <span className="text-sm text-gray-500">描述:</span>
               <p className="text-sm mt-2 text-gray-700 dark:text-gray-300">{complaint.description || '--'}</p>
             </div>
@@ -297,117 +272,134 @@ export default function ChatPage() {
 
     return (
       <div
-        className={`px-4 py-3 max-w-[80%] rounded-2xl transition-all duration-200 ${
+        className={`px-5 py-3.5 max-w-[70%] min-w-[60px] rounded-xl transition-all duration-200 inline-block ${
           isUser
-            ? 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-br-md shadow-lg shadow-indigo-500/30'
-            : 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-bl-md'
+            ? 'bg-gray-100 text-black rounded-tl-md'
+            : 'bg-[#FFFFE0] text-black rounded-tr-md border border-gray-300'
         }`}
-        style={{
-          backdropFilter: 'blur(10px)',
-        }}
       >
-        <p className="text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
+        <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{message.content}</p>
       </div>
     );
   };
 
   return (
     <div className="flex h-full flex-col lg:flex-row">
-      <div className="hidden lg:block w-80 border-r border-gray-200 dark:border-gray-700 flex flex-col shrink-0 bg-white dark:bg-[#1e293b]">
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-bold gradient-text">会话列表</h2>
-            <Button
-              type="primary"
-              size="small"
-              icon={<PlusOutlined />}
-              className="rounded-lg"
-              onClick={() => {
-                const newConversation: Conversation = {
-                  id: generateId(),
-                  userId: 'user_' + Date.now(),
-                  type: 'presale',
-                  status: 'active',
-                  messages: [],
-                  createdAt: Date.now(),
-                  updatedAt: Date.now(),
-                  unreadCount: 0,
-                };
-                setCurrentConversation(newConversation);
-              }}
-            >
-              新建
-            </Button>
+      <div className="hidden lg:block w-80 border-r border-gray-100/50 dark:border-gray-800/50 flex flex-col shrink-0 bg-white/70 dark:bg-[#1e293b]/85 backdrop-blur-xl">
+        <div className="p-5 border-b border-gray-100/50 dark:border-gray-800/50">
+          <div className="flex items-center gap-2 mb-4">
+            <StarOutlined className="text-indigo-500" />
+            <h2 className="text-lg font-bold gradient-text">客户会话监控</h2>
           </div>
           <div className="relative">
             <SearchOutlined className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <Input
               placeholder="搜索会话..."
               value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchText(e.target.value)}
               size="small"
-              className="pl-10 rounded-xl"
+              className="pl-10 rounded-xl bg-gray-50 dark:bg-gray-800/50 border-gray-200 dark:border-gray-700/50 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
         </div>
-        <div className="flex-1 overflow-auto">
-          {filteredConversations.length > 0 ? (
-            <List
-              dataSource={filteredConversations}
-              renderItem={(item) => (
-                <List.Item
-                  className={`cursor-pointer px-4 py-3 transition-all duration-200 ${
-                    currentConversation?.id === item.id
-                      ? 'bg-indigo-50 dark:bg-indigo-900/30 border-l-2 border-indigo-500'
-                      : 'hover:bg-gray-50 dark:hover:bg-gray-800'
-                  }`}
-                  onClick={() => setCurrentConversation(item)}
-                >
-                  <div className="flex items-start gap-3">
-                    <Badge count={item.unreadCount} className="bg-red-500">
-                      <Avatar
-                        icon={<CustomerServiceOutlined />}
-                        className="bg-gradient-to-br from-indigo-400 to-purple-500 text-white"
-                      />
-                    </Badge>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-medium text-gray-800 dark:text-gray-200 truncate">
-                          {item.userId}
-                        </span>
-                        <span className="text-xs text-gray-400 whitespace-nowrap">
-                          {formatRelativeTime(item.updatedAt)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 mb-2">
-                        <Tag
-                          color={typeMap[item.type]?.color}
-                          className="text-xs px-2 py-0.5"
-                        >
-                          {typeMap[item.type]?.text}
-                        </Tag>
-                        <Tag
-                          color={statusMap[item.status]?.color}
-                          className="text-xs px-2 py-0.5"
-                        >
-                          {statusMap[item.status]?.text}
-                        </Tag>
-                      </div>
-                      <p className="text-xs text-gray-400 truncate">
-                        {item.messages[item.messages.length - 1]?.content || '暂无消息'}
-                      </p>
-                    </div>
-                  </div>
-                </List.Item>
-              )}
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center py-16 text-center">
-              <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4">
-                <MessageOutlined className="text-gray-400 text-2xl" />
+        <div className="flex-1 overflow-auto p-3 scrollbar-thin">
+          <style>{`
+            .cards {
+              display: flex;
+              flex-direction: column;
+              gap: 15px;
+            }
+            .cards .red { background-color: #f43f5e; }
+            .cards .blue { background-color: #3b82f6; }
+            .cards .green { background-color: #22c55e; }
+            .cards .card {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              flex-direction: column;
+              text-align: center;
+              height: 100px;
+              width: 100%;
+              border-radius: 10px;
+              color: white;
+              cursor: pointer;
+              transition: 400ms;
+            }
+            .cards .card p.tip {
+              font-size: 1em;
+              font-weight: 700;
+            }
+            .cards .card p.second-text {
+              font-size: .7em;
+            }
+            .cards .card:hover {
+              transform: scale(1.1, 1.1);
+            }
+            .cards:hover > .card:not(:hover) {
+              filter: blur(10px);
+              transform: scale(0.9, 0.9);
+            }
+          `}</style>
+          <div className="cards">
+            <div className="card red" onClick={() => setFilterStatus('unread')}>
+              <p className="tip">未读消息</p>
+              <p className="second-text">{filteredConversations.filter(c => c.unreadCount > 0).length} 个会话</p>
+            </div>
+            <div className="card blue" onClick={() => setFilterStatus('active')}>
+              <p className="tip">进行中</p>
+              <p className="second-text">{filteredConversations.filter(c => c.status === 'active').length} 个会话</p>
+            </div>
+            <div className="card green" onClick={() => setFilterStatus('completed')}>
+              <p className="tip">已解决</p>
+              <p className="second-text">{filteredConversations.filter(c => c.status === 'completed').length} 个会话</p>
+            </div>
+          </div>
+
+          {filterStatus && (
+            <div className="mt-4 space-y-2">
+              <div className="flex items-center justify-between px-2">
+                <span className="text-sm font-semibold text-gray-700">
+                  {filterStatus === 'unread' && '未读会话'}
+                  {filterStatus === 'active' && '进行中会话'}
+                  {filterStatus === 'completed' && '已解决会话'}
+                </span>
+                <Button size="small" onClick={() => setFilterStatus('')}>关闭</Button>
               </div>
-              <h3 className="text-lg font-medium text-gray-600 dark:text-gray-400 mb-2">暂无会话</h3>
-              <p className="text-sm text-gray-400">点击上方按钮创建新会话</p>
+              {filteredConversations
+                .filter(c => {
+                  if (filterStatus === 'unread') return c.unreadCount > 0;
+                  return c.status === filterStatus;
+                })
+                .map(item => (
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      setCurrentConversation(item);
+                      setFilterStatus('');
+                    }}
+                    className={`cursor-pointer p-3 rounded-xl transition-all duration-300 ${
+                      currentConversation?.id === item.id
+                        ? 'bg-gradient-to-r from-indigo-500/15 to-purple-500/15 border-l-2 border-indigo-500 shadow-md'
+                        : 'bg-white/60 dark:bg-gray-800/40 hover:bg-white/80 dark:hover:bg-gray-800/60 border border-gray-100/50 dark:border-gray-700/30'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-semibold text-gray-800 text-sm truncate">{item.userId}</span>
+                      {item.unreadCount > 0 && (
+                        <Badge count={item.unreadCount} size="small" className="bg-[#FFFFE0] text-black border border-gray-300" />
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500 line-clamp-2">
+                      {item.messages[item.messages.length - 1]?.content || '暂无消息'}
+                    </p>
+                  </div>
+                ))}
+              {filteredConversations.filter(c => {
+                if (filterStatus === 'unread') return c.unreadCount > 0;
+                return c.status === filterStatus;
+              }).length === 0 && (
+                <div className="text-center text-sm text-gray-400 py-4">该分类下暂无会话</div>
+              )}
             </div>
           )}
         </div>
@@ -421,60 +413,115 @@ export default function ChatPage() {
         className="lg:hidden"
         width={280}
       >
-        <Input
-          prefix={<SearchOutlined />}
-          placeholder="搜索会话..."
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          className="mb-4"
-          size="small"
-        />
-        <List
-          dataSource={filteredConversations}
-          renderItem={(item) => (
-            <List.Item
-              className={`cursor-pointer px-2 py-3 ${
-                currentConversation?.id === item.id ? 'bg-blue-50' : ''
-              }`}
-              onClick={() => {
-                setCurrentConversation(item);
-                setShowDrawer(false);
-              }}
-            >
-              <List.Item.Meta
-                avatar={
-                  <Badge count={item.unreadCount} size="small">
-                    <Avatar icon={<CustomerServiceOutlined />} />
-                  </Badge>
-                }
-                title={item.userId}
-                description={
-                  <div className="flex gap-2">
-                    <Tag color={typeMap[item.type]?.color}>{typeMap[item.type]?.text}</Tag>
-                    <Tag color={statusMap[item.status]?.color}>{statusMap[item.status]?.text}</Tag>
+        <style>{`
+          .cards {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+          }
+          .cards .red { background-color: #f43f5e; }
+          .cards .blue { background-color: #3b82f6; }
+          .cards .green { background-color: #22c55e; }
+          .cards .card {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            text-align: center;
+            height: 100px;
+            width: 100%;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+            transition: 400ms;
+          }
+          .cards .card p.tip {
+            font-size: 1em;
+            font-weight: 700;
+          }
+          .cards .card p.second-text {
+            font-size: .7em;
+          }
+          .cards .card:hover {
+            transform: scale(1.1, 1.1);
+          }
+          .cards:hover > .card:not(:hover) {
+            filter: blur(10px);
+            transform: scale(0.9, 0.9);
+          }
+        `}</style>
+        <div className="cards mb-4">
+          <div className="card red" onClick={() => setFilterStatus('unread')}>
+            <p className="tip">未读消息</p>
+            <p className="second-text">{filteredConversations.filter(c => c.unreadCount > 0).length} 个会话</p>
+          </div>
+          <div className="card blue" onClick={() => setFilterStatus('active')}>
+            <p className="tip">进行中</p>
+            <p className="second-text">{filteredConversations.filter(c => c.status === 'active').length} 个会话</p>
+          </div>
+          <div className="card green" onClick={() => setFilterStatus('completed')}>
+            <p className="tip">已解决</p>
+            <p className="second-text">{filteredConversations.filter(c => c.status === 'completed').length} 个会话</p>
+          </div>
+        </div>
+
+        {filterStatus && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-2 mb-2">
+              <span className="text-sm font-semibold">
+                {filterStatus === 'unread' && '未读会话'}
+                {filterStatus === 'active' && '进行中会话'}
+                {filterStatus === 'completed' && '已解决会话'}
+              </span>
+              <Button size="small" onClick={() => setFilterStatus('')}>关闭</Button>
+            </div>
+            {filteredConversations
+              .filter(c => {
+                if (filterStatus === 'unread') return c.unreadCount > 0;
+                return c.status === filterStatus;
+              })
+              .map(item => (
+                <div
+                  key={item.id}
+                  onClick={() => {
+                    setCurrentConversation(item);
+                    setShowDrawer(false);
+                    setFilterStatus('');
+                  }}
+                  className={`cursor-pointer p-3 rounded-xl ${
+                    currentConversation?.id === item.id ? 'bg-blue-50' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm truncate">{item.userId}</span>
+                    {item.unreadCount > 0 && (
+                      <Badge count={item.unreadCount} size="small" className="bg-[#FFFFE0] text-black border border-gray-300" />
+                    )}
                   </div>
-                }
-              />
-            </List.Item>
-          )}
-        />
+                  <p className="text-xs text-gray-500 line-clamp-1 mt-1">
+                    {item.messages[item.messages.length - 1]?.content || '暂无消息'}
+                  </p>
+                </div>
+              ))}
+          </div>
+        )}
       </Drawer>
 
-      <div className="flex-1 flex flex-col bg-gradient-to-br from-gray-50 to-gray-100 dark:from-[#0f172a] dark:to-[#1e293b]">
+      <div className="flex-1 flex flex-col">
         {currentConversation ? (
           <>
-            <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-[#1e293b] border-b border-gray-200 dark:border-gray-700 shadow-sm shrink-0">
+            <div className="flex items-center justify-between px-4 py-3 bg-white/80 dark:bg-[#1e293b]/80 border-b border-gray-200/50 dark:border-gray-700/50 shadow-sm shrink-0 backdrop-blur-xl">
               <div className="flex items-center gap-3">
                 <Button
                   type="text"
                   icon={<MessageOutlined />}
                   onClick={() => setShowDrawer(true)}
-                  className="lg:hidden"
+                  className="lg:hidden !p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl"
                 />
-                <Badge count={currentConversation.unreadCount} className="bg-red-500">
+                <Badge count={currentConversation.unreadCount} className="bg-[#FFFFE0] text-black border-2 border-gray-300">
                   <Avatar
                     icon={<CustomerServiceOutlined />}
-                    className="bg-gradient-to-br from-indigo-400 to-purple-500 text-white"
+                    className="w-9 h-9 bg-gray-200 text-gray-600 shadow-md"
                   />
                 </Badge>
                 <div>
@@ -489,141 +536,81 @@ export default function ChatPage() {
               </span>
             </div>
 
-            <div className="flex-1 overflow-auto p-4 space-y-4">
-              {currentConversation.messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex animate-slide-up ${msg.role === 'user' ? 'justify-end' : 'justify-start'} gap-3`}
+            <div className="flex-1 overflow-auto p-6 scrollbar-thin flex flex-col">
+              <div className="flex justify-end mb-4">
+                <Button
+                  type="primary"
+                  icon={<UserOutlined />}
+                  className={`rounded-xl border-2 border-gray-300 ${isTakeover ? 'bg-green-500 text-white hover:bg-green-600' : 'bg-[#FFFFE0] text-black hover:bg-[#FFFACD]'}`}
+                  onClick={() => isTakeover ? setIsTakeover(false) : handleTakeover()}
                 >
-                  {msg.role !== 'user' && (
-                    <Avatar
-                      icon={<CustomerServiceOutlined />}
-                      className="w-9 h-9 shrink-0 bg-gradient-to-br from-indigo-400 to-purple-500 text-white"
-                    />
-                  )}
-                  <div className={msg.role === 'user' ? 'flex items-end' : ''}>
-                    {renderMessage(msg)}
-                  </div>
-                </div>
-              ))}
-
-              {isGenerating && (
-                <div className="flex justify-start gap-3 animate-fade-in">
-                  <Avatar
-                    icon={<CustomerServiceOutlined />}
-                    className="w-9 h-9 shrink-0 bg-gradient-to-br from-indigo-400 to-purple-500 text-white"
-                  />
-                  <div className="bg-gray-100 dark:bg-gray-800 px-4 py-3 rounded-xl rounded-bl-md">
-                    <div className="flex items-center gap-2">
-                      <Spin size="small" className="text-indigo-500" />
-                      <span className="text-sm text-gray-500">正在思考...</span>
+                  {isTakeover ? '结束接管' : '人工接管'}
+                </Button>
+              </div>
+              <div className="space-y-6">
+                {currentConversation.messages.map((msg, index) => (
+                  <div
+                    key={msg.id}
+                    className={`flex animate-slide-up ${msg.role === 'assistant' ? 'justify-end' : 'justify-start'} gap-4`}
+                    style={{ animationDelay: `${index * 50}ms` }}
+                  >
+                    {msg.role === 'user' && (
+                      <Avatar
+                        icon={<UserOutlined />}
+                        className="w-12 h-12 shrink-0 bg-blue-200 text-blue-600 shadow-md"
+                      />
+                    )}
+                    {msg.role === 'assistant' && (
+                      <Avatar
+                        icon={<CustomerServiceOutlined />}
+                        className="w-12 h-12 shrink-0 bg-gray-200 text-gray-600 shadow-md"
+                      />
+                    )}
+                    {msg.role === 'system' && (
+                      <Avatar
+                        icon={<MessageOutlined />}
+                        className="w-12 h-12 shrink-0 bg-yellow-200 text-yellow-600 shadow-md"
+                      />
+                    )}
+                    <div className={msg.role === 'assistant' ? 'flex items-end' : ''}>
+                      {renderMessage(msg)}
                     </div>
                   </div>
-                </div>
-              )}
-
-              <div ref={messagesEndRef} />
-            </div>
-
-            <div className="flex flex-col border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1e293b] shrink-0">
-              <div className="px-4 py-2 border-b border-gray-100 dark:border-gray-700">
-                <div className="flex items-center gap-2">
-                  <RocketOutlined className="text-sm text-amber-500" />
-                  <span className="text-xs text-gray-400">快捷问题</span>
-                </div>
-                <Space wrap className="gap-1.5 mt-2">
-                  {quickQuestions.map((q) => (
-                    <Tag
-                      key={q}
-                      className="cursor-pointer bg-gradient-to-r from-gray-100 to-gray-200 hover:from-gray-200 hover:to-gray-300 dark:from-gray-800 dark:hover:from-gray-700 dark:hover:to-gray-700 dark:to-gray-900 transition-all duration-200 rounded-full px-2.5 py-0.5 text-xs"
-                      onClick={() => setInputValue(q)}
-                    >
-                      {q}
-                    </Tag>
-                  ))}
-                </Space>
+                ))}
               </div>
 
-              <div className="p-4 safe-area-bottom">
-                <div className="flex gap-3">
-                  <div className="flex-1">
-                    <TextArea
-                      value={inputValue}
-                      onChange={(e) => setInputValue(e.target.value)}
-                      onPressEnter={(e) => {
-                        if (!e.shiftKey) {
-                          e.preventDefault();
-                          handleSend();
-                        }
-                      }}
-                      placeholder="输入消息... (Shift+Enter换行)"
-                      autoSize={{ minRows: 1, maxRows: 3 }}
-                      disabled={isGenerating}
-                      className="resize-none rounded-xl border-gray-200 dark:border-gray-700 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    {isGenerating ? (
-                      <Button
-                        danger
-                        icon={<StopOutlined />}
-                        onClick={handleStop}
-                        size="large"
-                        className="h-full rounded-xl"
-                      >
-                        停止
-                      </Button>
-                    ) : (
-                      <Button
-                        type="primary"
-                        icon={<SendOutlined />}
-                        onClick={handleSend}
-                        disabled={!inputValue.trim()}
-                        size="large"
-                        className="h-full rounded-xl gradient-primary btn-glow"
-                      >
-                        发送
-                      </Button>
-                    )}
-                  </div>
+              
+
+              <div ref={messagesEndRef} className="flex-1" />
+            </div>
+
+            {isTakeover && (
+              <div className="flex flex-col border-t border-gray-200/50 bg-white/80 shrink-0">
+                <div className="p-4 safe-area-bottom">
+                  <PureMultimodalInput
+                    chatId={currentConversation?.id || 'default'}
+                    messages={currentConversation?.messages || []}
+                    attachments={attachments}
+                    setAttachments={setAttachments}
+                    onSendMessage={handleSendMessage}
+                    canSend={true}
+                    selectedVisibilityType="private"
+                  />
                 </div>
               </div>
-            </div>
-          </>
+            )}
+            </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
-            <div className="w-24 h-24 rounded-full bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900/50 dark:to-purple-900/50 flex items-center justify-center mb-6 animate-float">
-              <CustomerServiceOutlined className="text-4xl text-indigo-500" />
+            <div className="w-24 h-24 rounded-full bg-gray-200 flex items-center justify-center mb-6 animate-float shadow-xl">
+              <CustomerServiceOutlined className="text-4xl text-gray-600" />
             </div>
-            <h3 className="text-2xl font-bold gradient-text mb-2">欢迎使用智能客服</h3>
+            <h3 className="text-2xl font-bold gradient-text mb-2">客服监控中心</h3>
             <p className="text-gray-500 dark:text-gray-400 max-w-md mb-6">
-              选择一个会话开始聊天，或发送消息创建新会话。
+              选择一个客户会话进行查看。
               <br />
-              当前订单数据来自Mock服务（模拟数据），用于演示功能。
+              客户发起的对话将自动同步到此列表。
             </p>
-            {!isMobile && (
-              <Button
-                type="primary"
-                size="large"
-                icon={<SendOutlined />}
-                onClick={() => {
-                  const newConversation: Conversation = {
-                    id: generateId(),
-                    userId: 'user_' + Date.now(),
-                    type: 'presale',
-                    status: 'active',
-                    messages: [],
-                    createdAt: Date.now(),
-                    updatedAt: Date.now(),
-                    unreadCount: 0,
-                  };
-                  setCurrentConversation(newConversation);
-                }}
-                className="rounded-xl px-8 btn-glow gradient-primary"
-              >
-                开始对话
-              </Button>
-            )}
           </div>
         )}
       </div>
